@@ -233,7 +233,7 @@ function updateDimensionInputs() {
   state.updatingInputs = true;
   scaleSlider.value = state.scale;
   if (!isFocused(scaleInput)) {
-    scaleInput.value = state.scale % 1 === 0 ? String(state.scale) : state.scale.toFixed(1);
+    scaleInput.value = String(Math.round(state.scale));
   }
   if (!isFocused(widthInput)) {
     widthInput.value = state.targetWidth ? String(state.targetWidth) : "";
@@ -246,7 +246,7 @@ function updateDimensionInputs() {
 
 function updateDimInfo() {
   const { w, h } = outputDimensions();
-  dimInfo.textContent = `原始 ${state.naturalWidth}×${state.naturalHeight} → 輸出 ${w}×${h}（${state.scale.toFixed(1)}%）`;
+  dimInfo.textContent = `原始 ${state.naturalWidth}×${state.naturalHeight} → 輸出 ${w}×${h}（${Math.round(state.scale)}%）`;
   previewBadge.textContent = `${w} × ${h} px`;
   originalPaneSize.textContent = `${state.naturalWidth}×${state.naturalHeight}`;
   outputPaneSize.textContent = `${w}×${h}`;
@@ -1146,11 +1146,16 @@ async function addFiles(fileListLike) {
 
 function applyScale(v, options = {}) {
   const { refreshPreview = true } = options;
-  state.scale = Math.min(200, Math.max(5, v));
-  const entry = getActiveEntry();
-  if (entry) {
-    entry.scale = state.scale;
-  }
+  const clampedV = Math.min(200, Math.max(5, v));
+  const activeEntry = getActiveEntry();
+  const targets = activeEntry?.selected
+    ? state.files.filter((e) => e.selected)
+    : activeEntry ? [activeEntry] : [];
+
+  targets.forEach((e) => {
+    e.scale = clampedV;
+  });
+  state.scale = getActiveEntry()?.scale ?? clampedV;
   syncDimensionsFromScale();
   updateDimensionInputs();
   updateDimInfo();
@@ -1343,11 +1348,16 @@ function updateQualityUI() {
 
 function setQuality(percent) {
   const q = Math.min(100, Math.max(60, percent));
-  state.quality = q / 100;
-  const entry = getActiveEntry();
-  if (entry) {
-    entry.quality = state.quality;
-  }
+  const newQuality = q / 100;
+  const activeEntry = getActiveEntry();
+  const targets = activeEntry?.selected
+    ? state.files.filter((e) => e.selected)
+    : activeEntry ? [activeEntry] : [];
+
+  targets.forEach((e) => {
+    e.quality = newQuality;
+  });
+  state.quality = getActiveEntry()?.quality ?? newQuality;
   updateQualityUI();
   schedulePreview();
   scheduleEstimate();
@@ -1357,11 +1367,16 @@ document.querySelectorAll(".format-tab").forEach((tab) => {
   tab.addEventListener("click", () => {
     document.querySelectorAll(".format-tab").forEach((t) => t.classList.remove("active"));
     tab.classList.add("active");
-    state.format = tab.dataset.format;
-    const entry = getActiveEntry();
-    if (entry) {
-      entry.format = state.format;
-    }
+    const newFormat = tab.dataset.format;
+    const activeEntry = getActiveEntry();
+    const targets = activeEntry?.selected
+      ? state.files.filter((e) => e.selected)
+      : activeEntry ? [activeEntry] : [];
+
+    targets.forEach((e) => {
+      e.format = newFormat;
+    });
+    state.format = getActiveEntry()?.format ?? newFormat;
     updateQualityRowVisibility();
     schedulePreview();
     scheduleEstimate();
